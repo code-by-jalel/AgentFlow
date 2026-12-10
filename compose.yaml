@@ -1,0 +1,34 @@
+version: "5.1.4"
+services:
+  db:
+    image: postgres:16
+    container_name: agentflow-db
+    environment:
+      POSTGRES_DB: agentflow
+      POSTGRES_USER: agentflow
+      POSTGRES_PASSWORD: agentflow_dev_password
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U agentflow -d agentflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  api:
+    build:
+      context: .
+      dockerfile: DockerFile
+    container_name: agentflow_api
+    environment:
+      DATABASE_URL: postgresql+psycopg://agentflow:agentflow_dev_password@db:5432/agentflow
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app/app
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres_data:
