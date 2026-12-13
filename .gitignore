@@ -5,5 +5,8 @@ __pycache__/
 .venv/
 venv/
 .env
+.env.*
+!.env.example
 .idea/
 .vscode/
+AgentFlow_Task_Checklist.md

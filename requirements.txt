@@ -2,3 +2,8 @@ fastapi
 uvicorn[standard]
 sqlalchemy
 psycopg[binary]
+pydantic>=2,<3
+litellm
+httpx
+jsonschema
+python-dotenv
