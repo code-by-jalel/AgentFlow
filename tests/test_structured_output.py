@@ -105,3 +105,27 @@ async def test_repair_aggregates_usage():
     assert response.usage.input_tokens == 20
     assert response.usage.output_tokens == 40
 
+
+@pytest.mark.asyncio
+async def test_failed_repair_preserves_usage():
+    provider = AsyncMock()
+
+    provider.generate.side_effect = [
+        make_response('{"severity": "invalid"}'),
+        make_response('{"severity": "still_invalid"}'),
+    ]
+
+    with pytest.raises(
+        ModelStructuredOutputError
+    ) as exc_info:
+        await generate_structured(
+            provider,
+            make_request(),
+        )
+
+    error = exc_info.value
+
+    assert error.attempts == 2
+    assert error.usage.input_tokens == 20
+    assert error.usage.output_tokens == 40
+    assert provider.generate.await_count == 2

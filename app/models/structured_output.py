@@ -21,6 +21,20 @@ def parse_and_validate(
     data = json.loads(content)
     validator.validate(data)
     return data
+def build_total_usage(
+    input_tokens: int,
+    output_tokens: int,
+    input_known: bool,
+    output_known: bool,
+) -> ModelUsage:
+    return ModelUsage(
+        input_tokens=(
+            input_tokens if input_known else None
+        ),
+        output_tokens=(
+            output_tokens if output_known else None
+        ),
+    )
 
 
 async def generate_structured(
@@ -97,10 +111,19 @@ async def generate_structured(
 
         except (json.JSONDecodeError, ValidationError) as exc:
             if attempt == 1:
+                total_usage = build_total_usage(
+                    total_input_tokens,
+                    total_output_tokens,
+                    input_usage_known,
+                    output_usage_known,
+                )
+
                 raise ModelStructuredOutputError(
-                    "Model returned invalid structured output "
-                    "after one repair attempt"
+                    "Model returned invalid JSON after one repair attempt",
+                    usage=total_usage,
+                    attempts=attempt + 1,
                 ) from exc
+
 
             # Ask the model to correct its previous response.
             messages = [

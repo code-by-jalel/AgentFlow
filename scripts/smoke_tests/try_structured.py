@@ -1,10 +1,9 @@
 
 import asyncio
 
-from app.models.litellm_provider import LiteLLMProvider
+from app.models.registry import get_model
 from app.models.schemas import Message, ModelRequest
 from app.models.structured_output import generate_structured
-
 
 FINDING_SCHEMA = {
     "type": "object",
@@ -23,12 +22,19 @@ FINDING_SCHEMA = {
 
 
 async def main():
-    provider = LiteLLMProvider(
+    """provider = LiteLLMProvider(
         model="ollama_chat/qwen3.5:4b",
         api_base="http://localhost:11434",
         thinking=False,
         native_json_schema=True,
-    )
+    )"""
+    #provider=get_model("cloud_analysis")
+    
+    provider=get_model("cloud_fast")
+    provider.native_json_schema=False
+    """provider=get_model("cloud_qwen")
+    provider=get_model("cloud_fallback")"""
+    
 
     request = ModelRequest(
         messages=[

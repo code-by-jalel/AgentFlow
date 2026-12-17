@@ -1,3 +1,5 @@
+from app.models.schemas import ModelUsage
+
 
 class ModelError(Exception):
     """Base exception for model failures."""
@@ -46,6 +48,16 @@ class IncompleteModelResponseError(ModelError):
 
     retryable = False
 class ModelStructuredOutputError(ModelError):
-    """The model failed to return valid structured output."""
+    """Model failed to produce valid structured output."""
 
     retryable = False
+
+    def __init__(
+        self,
+        message: str,
+        usage: ModelUsage | None = None,
+        attempts: int = 0,
+    ):
+        super().__init__(message)
+        self.usage = usage
+        self.attempts = attempts
