@@ -1,5 +1,8 @@
-from typing import Any,Literal
-from pydantic import BaseModel,Field
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
 class Message(BaseModel):
     role: Literal["system","user","assistant","tool"]
     content:str

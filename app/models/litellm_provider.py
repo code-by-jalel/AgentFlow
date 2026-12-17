@@ -1,6 +1,27 @@
 
 from litellm import acompletion
+from litellm.exceptions import (
+    APIConnectionError,
+    AuthenticationError,
+    BadRequestError,
+    ContextWindowExceededError,
+    NotFoundError,
+    PermissionDeniedError,
+    RateLimitError,
+    ServiceUnavailableError,
+    Timeout,
+    UnsupportedParamsError,
+)
 
+from app.models.exceptions import (
+    IncompleteModelResponseError,
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelRateLimitError,
+    ModelRequestError,
+    ModelTimeoutError,
+    ModelUnavailableError,
+)
 from app.models.schemas import ModelRequest, ModelResponse, ModelUsage
 
 
@@ -10,10 +31,12 @@ class LiteLLMProvider:
         model: str,
         api_base: str | None = None,
         thinking: bool | None = None,
+        native_json_schema:bool=False
     ):
         self.model = model
         self.api_base = api_base
         self.thinking = thinking
+        self.native_json_schema=native_json_schema
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         messages = [
@@ -37,13 +60,57 @@ class LiteLLMProvider:
             "timeout": request.timeout,
             "api_base": self.api_base,
         }
+        completion_params["num_retries"] = 0
 
         if not self.model.startswith("gemini/"):
             completion_params["temperature"] = request.temperature
 
         completion_params.update(extra_params)
+        if (self.native_json_schema and request.response_schema is not None):
+            completion_params["response_format"]={
+                "type":"json_schema",
+                "json_schema":{
+                    "name":"agentflow_result",
+                    "schema":request.response_schema,
+                    "strict":True,
+                },
+            }
+        try:
+            response = await acompletion(**completion_params)
+        except Timeout as exc:
+            raise ModelTimeoutError(
+                f"Model {self.model} timed out"
+            ) from exc
 
-        response = await acompletion(**completion_params)
+        except RateLimitError as exc:
+            raise ModelRateLimitError(
+                f"Model {self.model} reached its rate limit"
+            ) from exc
+
+        except APIConnectionError as exc:
+            raise ModelConnectionError(
+                f"Cannot connect to model {self.model}"
+            ) from exc
+
+        except ServiceUnavailableError as exc:
+            raise ModelUnavailableError(
+                f"Model {self.model} is temporarily unavailable"
+            ) from exc
+
+        except (AuthenticationError, PermissionDeniedError) as exc:
+            raise ModelAuthenticationError(
+                f"Model {self.model} has an authentication or access error"
+            ) from exc
+
+        except (
+            BadRequestError,
+            ContextWindowExceededError,
+            NotFoundError,
+            UnsupportedParamsError,
+        ) as exc:
+            raise ModelRequestError(
+                f"Invalid request or unavailable model: {self.model}"
+            ) from exc
 
 
         usage = response.usage
@@ -52,7 +119,11 @@ class LiteLLMProvider:
             raise RuntimeError(
                 f"Model {self.model} exceeded its output token limit."
             )
-
+        if choice.message.content is None or not choice.message.content.strip():
+            raise IncompleteModelResponseError(
+                f"Model {self.model} returned no final answer"
+            )
+            
         return ModelResponse(
             content=choice.message.content or "",
             model=self.model,

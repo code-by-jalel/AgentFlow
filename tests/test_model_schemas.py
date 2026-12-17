@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.models.schemas import Message,ModelRequest
+from app.models.schemas import Message, ModelRequest
 
 
 def test_valid_model_request():
